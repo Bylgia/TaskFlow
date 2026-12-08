@@ -1,75 +1,48 @@
-const express = require('express');
-const router = express.Router();
+const express = require("express");
 const validateTask = require("../middlewares/validateTask");
-module.exports = router;
-const tasks = [];
-let nextId = 1;
+const { HttpError, parseTaskId } = require("../utils/httpError");
+const { queryTasks, fold } = require("../services/taskQuery");
 
-router.get('/', (req, res) => {
-    res.json(tasks);
-});
+function createTaskRouter(store) {
+  const router = express.Router();
 
-router.post("/", validateTask, (req, res) => {
-    const task = {
-        id: nextId,
-        title: req.body.title,
-        description: req.body.description,
-        priority: req.body.priority,
-        assignee: null,
-        status: "pending"
-    };
+  router.get("/", (req, res) => {
+    res.json(queryTasks(store.all(), req.query));
+  });
 
-    tasks.push(task);
-    nextId += 1;
-    res.status(201).json(task);
+  router.get("/search", (req, res) => {
+    res.json(queryTasks(store.all(), req.query, { requireKeyword: true }));
+  });
 
-});
+  router.get("/assignee/:assignee", (req, res) => {
+    const name = req.params.assignee.trim();
+    if (!name) throw new HttpError(400, "Sorumlu kişi adı boş olamaz.");
+    const tasks = store.all().filter((task) => task.assignee !== null && fold(task.assignee) === fold(name));
+    res.json(queryTasks(tasks, req.query));
+  });
 
-router.get("/", (req, res) => {
-    const status = req.query.status;
-    let filteredTasks = tasks;
+  router.post("/", validateTask, (req, res) => {
+    res.status(201).json(store.create(req.body));
+  });
 
-    if (status !== undefined) {
-        filteredTasks = filteredTasks.filter((task) => task.status === status);
-    }
-
-    res.json(filteredTasks);
-});
-
-router.patch("/:id", validateTask, (req, res) => {
-    const id = Number(req.params.id);
-    const task = tasks.find((item) => item.id === id);
-
-    if (!task) {
-        return res.status(404).json({ message: "Görev bulunamadı." });
-    }
-    if (req.body.status !== undefined) {
-        task.status = req.body.status;
-    }
-    if (req.body.priority !== undefined) {
-        task.priority = req.body.priority;
-    }
-    if (req.body.title !== undefined) {
-        task.title = req.body.title;
-    }
-
-    if (req.body.description !== undefined) {
-        task.description = req.body.description;
-    }
-
-    if (req.body.assignee !== undefined) {
-        task.assignee = req.body.assignee;
-    }
+  router.get("/:id", (req, res) => {
+    const task = store.find(parseTaskId(req.params.id));
+    if (!task) throw new HttpError(404, "Görev bulunamadı.");
     res.json(task);
-});
+  });
 
-router.delete("/:id", (req, res) => {
-    const id = Number(req.params.id);
-    const index = tasks.findIndex((item) => item.id === id);
+  router.patch("/:id", validateTask, (req, res) => {
+    const task = store.find(parseTaskId(req.params.id));
+    if (!task) throw new HttpError(404, "Görev bulunamadı.");
+    res.json(store.update(task, req.body));
+  });
 
-    if (index === -1) {
-        return res.status(404).json({ message: "Görev bulunamadı." });
-    }
-    tasks.splice(index, 1);
+  router.delete("/:id", (req, res) => {
+    if (!store.remove(parseTaskId(req.params.id))) throw new HttpError(404, "Görev bulunamadı.");
     res.json({ message: "Görev silindi." });
-});
+  });
+
+  return router;
+}
+
+module.exports = createTaskRouter;

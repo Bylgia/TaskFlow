@@ -1,58 +1,43 @@
+const { STATUSES, PRIORITIES, TASK_FIELDS } = require("../constants");
+
 function validateTask(req, res, next) {
-    if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
-        return res.status(400).json({
-            message: "İstek gövdesi bir JSON nesnesi olmalıdır."
-        });
-    }
+  const body = req.body;
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return res.status(400).json({ message: "İstek gövdesi bir JSON nesnesi olmalıdır." });
+  }
 
-    const title = req.body.title;
+  const unknownFields = Object.keys(body).filter((field) => !TASK_FIELDS.includes(field));
+  if (unknownFields.length > 0) {
+    return res.status(400).json({
+      message: "Desteklenmeyen veya değiştirilemeyen alanlar: " + unknownFields.join(", ") + "."
+    });
+  }
+  if (req.method === "PATCH" && Object.keys(body).length === 0) {
+    return res.status(400).json({ message: "Güncellemek için en az bir görev alanı gönderilmelidir." });
+  }
 
-    if (req.method === "POST" || title !== undefined) {
-        if (typeof title !== "string" || title.trim() === "") {
-            return res.status(400).json({
-                message: "Görev başlığı boş olmayan bir metin olmalıdır."
-            });
-        }
+  const labels = { title: "Görev başlığı", description: "Görev açıklaması" };
+  for (const field of ["title", "description"]) {
+    if (req.method === "POST" || Object.hasOwn(body, field)) {
+      if (typeof body[field] !== "string" || body[field].trim() === "") {
+        return res.status(400).json({ message: labels[field] + " boş olmayan bir metin olmalıdır." });
+      }
     }
-    const description = req.body.description;
-
-    if (req.method === "POST" || description !== undefined) {
-        if (typeof description !== "string" || description.trim() === "") {
-            return res.status(400).json({
-                message: "Görev açıklaması boş olmayan bir metin olmalıdır."
-            });
-        }
+  }
+  if (req.method === "POST" || Object.hasOwn(body, "priority")) {
+    if (!PRIORITIES.includes(body.priority)) {
+      return res.status(400).json({ message: "Öncelik low, medium veya high olmalıdır." });
     }
-    const priority = req.body.priority;
-    const priorities = ["low", "medium", "high"];
-
-    if (req.method === "POST" || priority !== undefined) {
-        if (!priorities.includes(priority)) {
-            return res.status(400).json({
-                message: "Öncelik low, medium veya high olmalıdır."
-            });
-        }
+  }
+  if (Object.hasOwn(body, "assignee") && body.assignee !== null) {
+    if (typeof body.assignee !== "string" || body.assignee.trim() === "") {
+      return res.status(400).json({ message: "Sorumlu kişi boş olmayan bir metin veya null olmalıdır." });
     }
-    const assignee = req.body.assignee;
-
-    if (assignee !== undefined && assignee !== null) {
-        if (typeof assignee !== "string" || assignee.trim() === "") {
-            return res.status(400).json({
-                message: "Sorumlu kişi boş olmayan bir metin veya null olmalıdır."
-            });
-        }
-    }
-    const status = req.body.status;
-    const statuses = ["pending", "in_progress", "completed"];
-
-    if (status !== undefined) {
-        if (!statuses.includes(status)) {
-            return res.status(400).json({
-                message: "Durum pending, in_progress veya completed olmalıdır."
-            });
-        }
-    }
-    next();
+  }
+  if (Object.hasOwn(body, "status") && !STATUSES.includes(body.status)) {
+    return res.status(400).json({ message: "Durum pending, in_progress veya completed olmalıdır." });
+  }
+  next();
 }
 
 module.exports = validateTask;

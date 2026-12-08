@@ -1,17 +1,10 @@
-const express = require("express");
-const logger = require("./middlewares/logger");
-const taskRoutes = require("./routes/taskRoutes");
+const createApp = require("./app");
 
-const app = express();
+const port = Number(process.env.PORT ?? 3000);
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error("PORT, 1 ile 65535 arasında bir tam sayı olmalıdır.");
+}
 
-app.use(logger);
-app.use(express.json());
-app.use("/tasks", taskRoutes);
-
-app.get("/", (req, res) => {
-    res.json({ message: "TaskFlow API calisiyor" });
-});
-
-app.listen(3000, () => {
-   console.log("TaskFlow sunucusu 3000 portunda çalışıyor.");
+createApp().listen(port, () => {
+  console.log("TaskFlow sunucusu " + port + " portunda çalışıyor.");
 });
