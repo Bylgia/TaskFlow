@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const validateTask = require("../middlewares/validateTask");
 module.exports = router;
 const tasks = [];
 let nextId = 1;
@@ -8,7 +9,7 @@ router.get('/', (req, res) => {
     res.json(tasks);
 });
 
-router.post("/", (req, res) => {
+router.post("/", validateTask, (req, res) => {
     const task = {
         id: nextId,
         title: req.body.title,
@@ -24,16 +25,18 @@ router.post("/", (req, res) => {
 
 });
 
-router.get("/:id", (req, res) => {
-    const id = Number(req.params.id);
-    const task = tasks.find((item) => item.id === id);
-    if (!task) {
-        return res.status(404).json({ message: "Görev bulunamadı." });
+router.get("/", (req, res) => {
+    const status = req.query.status;
+    let filteredTasks = tasks;
+
+    if (status !== undefined) {
+        filteredTasks = filteredTasks.filter((task) => task.status === status);
     }
-    res.json(task);
+
+    res.json(filteredTasks);
 });
 
-router.patch("/:id", (req, res) => {
+router.patch("/:id", validateTask, (req, res) => {
     const id = Number(req.params.id);
     const task = tasks.find((item) => item.id === id);
 
